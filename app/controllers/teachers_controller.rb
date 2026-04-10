@@ -18,7 +18,7 @@ class TeachersController < ApplicationController
                                        :sync_mailbluster, :sync_all_mailbluster]
   before_action :require_edit_permission, only: [:edit, :update, :resend_welcome_email, :upload_file, :remove_file]
   before_action :load_pages, only: [:new, :create, :edit, :update]
-  before_action :load_teacher, except: [:new, :index, :create, :import, :search]
+  before_action :load_teacher, except: [:new, :index, :create, :import, :search, :sync_all_mailbluster]
 
   rescue_from ActiveRecord::RecordNotUnique, with: :deny_access
 
