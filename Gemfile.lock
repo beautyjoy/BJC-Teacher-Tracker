@@ -608,6 +608,7 @@ DEPENDENCIES
   database_cleaner
   debug
   factory_bot_rails
+  faker
   haml-lint
   httparty (~> 0.24)
   image_processing (>= 1.2)
