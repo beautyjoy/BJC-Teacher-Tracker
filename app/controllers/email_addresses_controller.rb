@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 class EmailAddressesController < ApplicationController
+  # Login emails are admin-managed: addresses aren't verified, and any address
+  # on a teacher can be used to sign in as them. Authorize before loading the
+  # teacher so a failed lookup can't be used to probe which ids exist.
   before_action :require_login
   before_action :require_admin
   before_action :set_teacher
@@ -26,6 +29,16 @@ class EmailAddressesController < ApplicationController
     email = EmailAddress.find(params[:id])
     if email.teacher_id != @teacher.id
       redirect_to teacher_path(@teacher), alert: "Email address not found."
+      return
+    end
+
+    if email.primary?
+      redirect_to teacher_path(@teacher), alert: "Make another email primary before deleting this one."
+      return
+    end
+
+    if @teacher.email_addresses.count <= 1
+      redirect_to teacher_path(@teacher), alert: "Add another email before deleting this one."
       return
     end
 
