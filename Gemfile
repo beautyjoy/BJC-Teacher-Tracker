@@ -68,7 +68,10 @@ group :development do
   gem "listen", "~> 3.3"
 end
 
-group :linters, :development, :test do
+# Keep these out of every group Heroku installs (BUNDLE_WITHOUT=development:test).
+# A gem is only skipped when all of its groups are excluded, so adding another
+# group here pulls pronto and its native dependency rugged into production builds.
+group :development, :test do
   gem "debug"
 
   gem "pronto", require: false
