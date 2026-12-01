@@ -179,6 +179,9 @@ module SeedData
     )
   end
 
+  # Only the core admin accounts belong here: `db:seed` is run against
+  # production to roll out email template changes. Demo teachers live in
+  # db/sample_data.rb and are loaded by `bin/rails db:seed:sample_data`.
   def self.teachers
     [
         {
@@ -210,33 +213,56 @@ module SeedData
     ]
   end
 
+  # Extra addresses are attached to the teacher who owns `owner` (a primary
+  # email), never looked up by name -- a name match in production could be any
+  # real teacher.
   def self.email_addresses
     [
-      {
-        email: "ball@berkeley.edu",
-        primary: true,
-        teacher: Teacher.find_by(first_name: "Michael"),
-      },
-      {
-        email: "lmock@berkeley.edu",
-        primary: true,
-        teacher: Teacher.find_by(first_name: "Lauren"),
-      },
-      {
-        email: "ball2@berkeley.edu",
-        primary: false,
-        teacher: Teacher.find_by(first_name: "Michael"),
-      },
-      {
-        email: "ball3@berkeley.edu",
-        primary: false,
-        teacher: Teacher.find_by(first_name: "Michael"),
-      },
-      {
-        email: "lmock2@berkeley.edu",
-        primary: false,
-        teacher: Teacher.find_by(first_name: "Lauren"),
-      },
+      { email: "ball2@berkeley.edu", primary: false, owner: "ball@berkeley.edu" },
+      { email: "ball3@berkeley.edu", primary: false, owner: "ball@berkeley.edu" },
+      { email: "lmock2@berkeley.edu", primary: false, owner: "lmock@berkeley.edu" },
     ]
+  end
+
+  # Creates or updates each teacher, keyed by their primary email address.
+  def self.upsert_teachers(teacher_list)
+    teacher_list.each do |teacher_attr|
+      teacher_attr = teacher_attr.dup
+      email_address = EmailAddress.find_or_initialize_by(email: teacher_attr.delete(:email))
+
+      if email_address.new_record?
+        teacher = Teacher.create(teacher_attr)
+        if teacher.persisted?
+          email_address.teacher_id = teacher.id
+          email_address.primary = true
+          email_address.save
+        else
+          puts "Failed to create teacher. Errors: #{teacher.errors.full_messages.join(", ")}"
+        end
+      else
+        teacher = Teacher.find_by(id: email_address.teacher_id)
+        if !teacher&.update(teacher_attr)
+          puts "Failed to update teacher. Errors: #{teacher&.errors&.full_messages&.join(", ")}"
+        end
+      end
+    end
+  end
+
+  # Adds secondary addresses, skipping any whose owner doesn't exist.
+  def self.upsert_email_addresses(address_list)
+    address_list.each do |attrs|
+      owner = EmailAddress.find_by(email: attrs[:owner])&.teacher
+      if owner.nil?
+        puts "Skipping #{attrs[:email]}: no teacher with email #{attrs[:owner]}"
+        next
+      end
+
+      email_address = EmailAddress.find_or_initialize_by(email: attrs[:email])
+      if email_address.persisted? && email_address.teacher_id != owner.id
+        puts "Skipping #{attrs[:email]}: already belongs to another teacher"
+        next
+      end
+      email_address.update(teacher: owner, primary: attrs[:primary])
+    end
   end
 end
