@@ -95,8 +95,16 @@ Then(/^debug$/) do
 end
 
 Then(/the "(.*)" of the user with email "(.*)" should be "(.*)"/) do |field, email, expected|
-  email = EmailAddress.find_by(email:)
-  expect(email.teacher[field]).to eq(expected)
+  # The form submit is handled asynchronously by the browser, so the record may
+  # not be written yet when this step starts. Wait for it like Capybara would.
+  deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + Capybara.default_max_wait_time
+  value = nil
+  loop do
+    value = EmailAddress.find_by(email:)&.teacher&.[](field)
+    break if value == expected || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+    sleep 0.1
+  end
+  expect(value).to eq(expected)
 end
 
 Then(/^I should find a teacher with email "([^"]*)" and school country "([^"]*)" in the database$/) do |email, country|

@@ -244,8 +244,9 @@ Then(/^the "([^"]*)" checkbox(?: within (.*))? should not be checked$/) do |labe
 end
 
 Then(/^(?:|I )should be on (.+)$/) do |page_name|
-  current_path = URI.parse(current_url).path
-  expect(current_path).to eq path_to(page_name)
+  # have_current_path waits for a pending navigation; comparing current_url
+  # directly races with the redirect after a form submit.
+  expect(page).to have_current_path(path_to(page_name), ignore_query: true)
 end
 
 Then(/^(?:|I )should have the following query string:$/) do |expected_pairs|
