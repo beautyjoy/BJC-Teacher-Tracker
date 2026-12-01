@@ -54,6 +54,7 @@ gem "activerecord-import", require: false
 gem "httparty", "~> 0.24"
 
 gem "country_select", "~> 8.0"
+gem "ajax-datatables-rails"
 
 group :development do
   gem "annotate"
