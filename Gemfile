@@ -13,7 +13,7 @@ gem "rails", "6.1.7.10"
 gem "json", "< 3.0"
 
 # Production app server
-gem "puma", "~> 5"
+gem "puma", "~> 8.1"
 gem "pg", "~> 1.5"
 
 # Front-end Assets
