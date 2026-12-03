@@ -4,13 +4,22 @@ source "https://rubygems.org"
 
 git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 
-ruby "3.3.13" # TODO: use file: '.tool-versions' when heroku supports it. (bundler >= 2.5)
+ruby "4.0.10" # TODO: use file: '.tool-versions' when heroku supports it. (bundler >= 2.5)
 
 gem "rails", "6.1.7.10"
 
 # Rails 6.1 still calls JSON.parse/generate with `quirks_mode: true`, which the
 # json 3.x line removed. Pin below 3.0 until we can upgrade Rails.
 gem "json", "< 3.0"
+
+# Rails 6.1 (and the json 2.6 line it pins us to) still require these as if they
+# were part of the standard library. Ruby 3.4 and 4.0 moved them to bundled
+# gems, which Bundler only loads when they are listed here.
+gem "benchmark"
+gem "mutex_m"
+gem "drb"
+gem "ostruct"
+gem "tsort"
 
 # Production app server
 gem "puma", "~> 8.1"
