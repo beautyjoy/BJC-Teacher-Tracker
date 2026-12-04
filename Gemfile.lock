@@ -599,6 +599,7 @@ DEPENDENCIES
   aws-sdk-s3
   axe-core-cucumber
   axe-core-rspec
+  base64
   benchmark
   bootsnap (>= 1.4.4)
   country_select (~> 8.0)

@@ -12,14 +12,19 @@ gem "rails", "6.1.7.10"
 # json 3.x line removed. Pin below 3.0 until we can upgrade Rails.
 gem "json", "< 3.0"
 
-# Rails 6.1 (and the json 2.6 line it pins us to) still require these as if they
-# were part of the standard library. Ruby 3.4 and 4.0 moved them to bundled
-# gems, which Bundler only loads when they are listed here.
-gem "benchmark"
-gem "mutex_m"
-gem "drb"
-gem "ostruct"
-gem "tsort"
+# Rails 6.1 (and the json 2.6 line it pins us to) and our RuboCop version still
+# require these as if they were part of the standard library. Ruby 3.4 and 4.0
+# moved them to bundled gems, which Bundler only loads when they are listed here.
+# They are in :development as well as the default group because the RuboCop CI
+# job skips the default group.
+group :default, :development do
+  gem "base64"
+  gem "benchmark"
+  gem "drb"
+  gem "mutex_m"
+  gem "ostruct"
+  gem "tsort"
+end
 
 # Production app server
 gem "puma", "~> 8.1"
