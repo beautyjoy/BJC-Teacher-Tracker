@@ -4,14 +4,28 @@ require "digest/md5"
 
 class MailblusterService
   BASE_URL = "https://api.mailbluster.com/api"
+  # Seconds to wait on MailBluster before giving up, so a slow API can't hang a request.
+  TIMEOUT = 10
 
   class MailblusterError < StandardError; end
 
   class << self
     # Create or update a lead in MailBluster for a given teacher.
-    # Uses overrideExisting to upsert.
     # Returns the MailBluster lead hash on success, nil on failure.
+    #
+    # Never raises: this is called inline from controller actions, and a
+    # MailBluster outage must not fail the request or undo the local change.
+    # Errors are reported to Sentry instead.
     def create_or_update_lead(teacher)
+      create_or_update_lead!(teacher)
+    rescue StandardError => e
+      report_error(e, action: "create_or_update_lead", teacher_id: teacher.id)
+      nil
+    end
+
+    # Same as create_or_update_lead, but lets network errors raise.
+    # Uses overrideExisting to upsert.
+    def create_or_update_lead!(teacher)
       email = teacher.primary_email
       return nil if email.blank?
 
@@ -31,6 +45,7 @@ class MailblusterService
         lead_data
       else
         Rails.logger.error("[MailBluster] Failed to create/update lead for teacher #{teacher.id}: #{response.body}")
+        Sentry.capture_message("MailBluster failed to create/update lead", extra: { teacher_id: teacher.id, response: response.body })
         nil
       end
     end
@@ -50,10 +65,28 @@ class MailblusterService
     end
 
     # Delete a lead from MailBluster by email address.
+    # Never raises; returns false on failure.
     def delete_lead(email)
       lead_hash = md5_hash(email)
       response = delete("/leads/#{lead_hash}")
       response.success?
+    rescue StandardError => e
+      report_error(e, action: "delete_lead")
+      false
+    end
+
+    # Mark the lead for an email address as unsubscribed, e.g. when it stops
+    # being a teacher's primary email. Leads are keyed by email, so the lead
+    # for an old address is otherwise left behind and still subscribed.
+    # Never raises; returns false on failure or when there is no such lead.
+    def unsubscribe_email(email)
+      return false if email.blank?
+
+      response = put("/leads/#{md5_hash(email)}", { subscribed: false })
+      response.success?
+    rescue StandardError => e
+      report_error(e, action: "unsubscribe_email")
+      false
     end
 
     # Sync all validated (non-admin) teachers to MailBluster.
@@ -72,7 +105,7 @@ class MailblusterService
           next
         end
 
-        lead_data = create_or_update_lead(teacher)
+        lead_data = create_or_update_lead!(teacher)
         if lead_data
           results[:synced] += 1
         else
@@ -83,6 +116,7 @@ class MailblusterService
         # Small delay between API calls to respect rate limits
         sleep(0.1) if results[:synced] + results[:failed] > 0
       rescue StandardError => e
+        report_error(e, action: "sync_all_teachers", teacher_id: teacher.id)
         results[:failed] += 1
         results[:errors] << "Teacher #{teacher.id}: #{e.message}"
       end
@@ -93,14 +127,14 @@ class MailblusterService
     # Sync a single teacher to MailBluster.
     # Returns a hash with :success and optionally :error.
     def sync_teacher(teacher)
-      lead_data = create_or_update_lead(teacher)
+      lead_data = create_or_update_lead!(teacher)
       if lead_data.present?
         { success: true }
       else
         { success: false, error: "MailBluster API returned no lead data" }
       end
     rescue StandardError => e
-      Rails.logger.error("[MailBluster] Error syncing teacher #{teacher.id}: #{e.message}")
+      report_error(e, action: "sync_teacher", teacher_id: teacher.id)
       { success: false, error: e.message }
     end
 
@@ -112,6 +146,11 @@ class MailblusterService
     private
     def api_key
       ENV["MAILBLUSTER_API_KEY"]
+    end
+
+    def report_error(error, **context)
+      Rails.logger.error("[MailBluster] #{context[:action]} failed: #{error.class}: #{error.message}")
+      Sentry.capture_exception(error, extra: context)
     end
 
     def md5_hash(email)
@@ -179,21 +218,33 @@ class MailblusterService
       HTTParty.post(
         "#{BASE_URL}#{path}",
         headers:,
-        body: body.to_json
+        body: body.to_json,
+        timeout: TIMEOUT
+      )
+    end
+
+    def put(path, body)
+      HTTParty.put(
+        "#{BASE_URL}#{path}",
+        headers:,
+        body: body.to_json,
+        timeout: TIMEOUT
       )
     end
 
     def get(path)
       HTTParty.get(
         "#{BASE_URL}#{path}",
-        headers:
+        headers:,
+        timeout: TIMEOUT
       )
     end
 
     def delete(path)
       HTTParty.delete(
         "#{BASE_URL}#{path}",
-        headers:
+        headers:,
+        timeout: TIMEOUT
       )
     end
 

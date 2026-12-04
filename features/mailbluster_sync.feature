@@ -31,7 +31,7 @@ Feature: MailBluster email sync
     And I follow "Log In"
     Then I can log in with Google
     When I go to the teachers page
-    Then I should see a button named "Sync All to MailBluster"
+    Then I should see a disabled button named "Sync All to MailBluster"
 
   Scenario: Admin does not see MB Sync column in teachers table
     Given I am on the BJC home page
