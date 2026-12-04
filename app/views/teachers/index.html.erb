@@ -75,10 +75,16 @@
 
 <div class="row mt-3">
   <div class="col-12">
+    <%# Disabled: the sync makes one API call per validated teacher inside the
+        web request, which will exceed Heroku's 30 second request limit. Before
+        re-enabling this, move the work to a background job. Until then, use
+        the rake task: `rake mailbluster:sync_all`. %>
     <%= button_to "Sync All to MailBluster",
         sync_all_mailbluster_teachers_path,
         method: :post,
         class: "btn btn-warning",
+        disabled: true,
+        title: "Disabled until this runs as a background job. Use `rake mailbluster:sync_all` instead.",
         data: { confirm: "This will sync all validated teachers to MailBluster. Continue?" } %>
   </div>
 </div>

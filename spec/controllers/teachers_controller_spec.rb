@@ -145,6 +145,20 @@ RSpec.describe TeachersController, type: :controller do
     delete :destroy, params: { id: teacher.id }
   end
 
+  it "still deletes the teacher when MailBluster is unreachable" do
+    ApplicationController.any_instance.stub(:require_admin).and_return(true)
+    ApplicationController.any_instance.stub(:is_admin?).and_return(true)
+    teacher = Teacher.find_by(first_name: "Short")
+    allow(MailblusterService).to receive(:configured?).and_return(true)
+    allow(HTTParty).to receive(:delete).and_raise(Net::OpenTimeout)
+    expect(Sentry).to receive(:capture_exception)
+
+    delete :destroy, params: { id: teacher.id }
+
+    expect(Teacher.find_by(id: teacher.id)).to be_nil
+    expect(response).to redirect_to(teachers_path)
+  end
+
   it "doesn't allow teacher to delete an application" do
     long_app = Teacher.find_by(first_name: "Short")
     delete :destroy, params: { id: long_app.id }
@@ -569,6 +583,95 @@ RSpec.describe TeachersController, type: :controller do
       expect(MailblusterService).not_to receive(:create_or_update_lead)
 
       post :validate, params: { id: teacher.id }
+    end
+  end
+
+  describe "POST #validate when MailBluster is unreachable" do
+    it "still validates the teacher and redirects" do
+      ApplicationController.any_instance.stub(:require_admin).and_return(true)
+      ApplicationController.any_instance.stub(:is_admin?).and_return(true)
+      teacher = Teacher.find_by(first_name: "Short")
+      allow(MailblusterService).to receive(:configured?).and_return(true)
+      allow(HTTParty).to receive(:post).and_raise(Net::OpenTimeout)
+      expect(Sentry).to receive(:capture_exception)
+
+      post :validate, params: { id: teacher.id }
+
+      expect(teacher.reload).to be_validated
+      expect(response).to redirect_to(root_path)
+    end
+  end
+
+  describe "POST #deny with MailBluster sync" do
+    before(:each) do
+      ApplicationController.any_instance.stub(:require_admin).and_return(true)
+      ApplicationController.any_instance.stub(:is_admin?).and_return(true)
+      allow(MailblusterService).to receive(:configured?).and_return(true)
+    end
+
+    it "marks a previously validated teacher as unsubscribed" do
+      teacher = Teacher.find_by(first_name: "Validated")
+      expect(HTTParty).to receive(:post) do |_url, options|
+        expect(JSON.parse(options[:body])).to include("email" => teacher.primary_email, "subscribed" => false)
+        instance_double(HTTParty::Response, success?: true, parsed_response: {})
+      end
+
+      post :deny, params: { id: teacher.id, skip_email: "true" }
+
+      expect(teacher.reload).to be_denied
+    end
+
+    it "syncs a teacher who is no longer validated but has a MailBluster lead" do
+      teacher = Teacher.find_by(first_name: "Short")
+      teacher.update_columns(mailbluster_id: 4242)
+      expect(MailblusterService).to receive(:create_or_update_lead).with(teacher)
+
+      post :deny, params: { id: teacher.id, skip_email: "true" }
+    end
+
+    it "does not sync a teacher who was never validated or synced" do
+      teacher = Teacher.find_by(first_name: "Short")
+      expect(MailblusterService).not_to receive(:create_or_update_lead)
+
+      post :deny, params: { id: teacher.id, skip_email: "true" }
+    end
+  end
+
+  describe "PUT #update with MailBluster sync on primary email change" do
+    before(:each) do
+      ApplicationController.any_instance.stub(:require_admin).and_return(true)
+      ApplicationController.any_instance.stub(:require_edit_permission).and_return(true)
+      ApplicationController.any_instance.stub(:is_admin?).and_return(true)
+      ApplicationController.any_instance.stub(:current_user).and_return(Teacher.find_by(first_name: "Ye"))
+      allow(MailblusterService).to receive(:configured?).and_return(true)
+    end
+
+    it "unsubscribes the old primary email and syncs the new one" do
+      teacher = Teacher.find_by(first_name: "Validated")
+      old_email = teacher.primary_email
+      expect(MailblusterService).to receive(:unsubscribe_email).with(old_email)
+      expect(MailblusterService).to receive(:create_or_update_lead).with(teacher).once
+
+      put :update, params: {
+        id: teacher.id,
+        teacher: { school_id: teacher.school_id },
+        email: { primary: "new_primary@teacher.edu" },
+        skip_email: "Yes"
+      }
+
+      expect(teacher.reload.primary_email).to eq("new_primary@teacher.edu")
+    end
+
+    it "does not unsubscribe when the primary email is unchanged" do
+      teacher = Teacher.find_by(first_name: "Validated")
+      expect(MailblusterService).not_to receive(:unsubscribe_email)
+
+      put :update, params: {
+        id: teacher.id,
+        teacher: { school_id: teacher.school_id },
+        email: { primary: teacher.primary_email },
+        skip_email: "Yes"
+      }
     end
   end
 

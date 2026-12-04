@@ -115,6 +115,7 @@ class TeachersController < ApplicationController
     ordered_schools
 
     primary_email = primary_email_param
+    previous_primary_email = @teacher.primary_email
 
     @teacher.assign_attributes(teacher_params)
 
@@ -142,6 +143,7 @@ class TeachersController < ApplicationController
 
     # Only after a successful save, so MailBluster never sees a status the DB rejected.
     sync_to_mailbluster_if_status_changed
+    sync_to_mailbluster_if_primary_email_changed(previous_primary_email)
 
     if !@teacher.validated? && !current_user.admin?
       TeacherMailer.form_submission(@teacher).deliver_now
@@ -175,11 +177,24 @@ class TeachersController < ApplicationController
 
     if @teacher.validated?
       MailblusterService.create_or_update_lead(@teacher)
-    elsif @teacher.application_status_before_last_save == "validated"
-      # If teacher was validated but status changed away, update MailBluster
-      # to mark them as unsubscribed
+    elsif @teacher.application_status_before_last_save == "validated" || @teacher.mailbluster_synced?
+      # The teacher has (or may have) a lead but is no longer validated, so
+      # update MailBluster to mark them as unsubscribed.
       MailblusterService.create_or_update_lead(@teacher)
     end
+  end
+
+  # Leads are keyed by email. When the primary email changes, unsubscribe the
+  # lead for the old address and move a validated teacher to the new one.
+  def sync_to_mailbluster_if_primary_email_changed(previous_primary_email)
+    return unless MailblusterService.configured?
+    return if previous_primary_email.blank?
+    return if previous_primary_email.casecmp?(@teacher.primary_email.to_s)
+
+    MailblusterService.unsubscribe_email(previous_primary_email)
+    # A status change has already synced the teacher under the new address.
+    return if @teacher.saved_change_to_application_status?
+    MailblusterService.create_or_update_lead(@teacher) if @teacher.validated?
   end
 
   def request_info
@@ -202,14 +217,16 @@ class TeachersController < ApplicationController
     if !params[:skip_email].present?
       TeacherMailer.deny_email(@teacher, params[:denial_reason]).deliver_now
     end
+    # Marks a previously validated or synced teacher as unsubscribed.
+    sync_to_mailbluster_if_status_changed
     redirect_to root_path
   end
 
   def destroy
-    if MailblusterService.configured? && @teacher.primary_email.present?
-      MailblusterService.delete_lead(@teacher.primary_email)
-    end
+    primary_email = @teacher.primary_email
     @teacher.destroy!
+    # After the destroy, so a MailBluster failure can never block the deletion.
+    MailblusterService.delete_lead(primary_email) if MailblusterService.configured? && primary_email.present?
     flash[:info] = "Deleted #{@teacher.full_name} successfully."
     redirect_to teachers_path
   end

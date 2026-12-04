@@ -105,6 +105,30 @@ RSpec.describe MailblusterService, type: :service do
       expect(result).to be_nil
     end
 
+    it "returns nil and reports to Sentry when the request raises" do
+      allow(HTTParty).to receive(:post).and_raise(Net::OpenTimeout.new("execution expired"))
+      expect(Sentry).to receive(:capture_exception)
+        .with(instance_of(Net::OpenTimeout), extra: hash_including(teacher_id: teacher.id))
+
+      expect(described_class.create_or_update_lead(teacher)).to be_nil
+    end
+
+    it "reports a failed API response to Sentry" do
+      allow(HTTParty).to receive(:post).and_return(failure_response)
+      expect(Sentry).to receive(:capture_message)
+        .with(/MailBluster/, extra: hash_including(teacher_id: teacher.id))
+
+      described_class.create_or_update_lead(teacher)
+    end
+
+    it "sets a timeout on the request" do
+      expect(HTTParty).to receive(:post)
+        .with(anything, hash_including(timeout: described_class::TIMEOUT))
+        .and_return(success_response)
+
+      described_class.create_or_update_lead(teacher)
+    end
+
     it "returns nil when teacher has no primary email" do
       allow(teacher).to receive(:primary_email).and_return(nil)
 
@@ -193,6 +217,45 @@ RSpec.describe MailblusterService, type: :service do
         .and_return(delete_response)
 
       expect(described_class.delete_lead(email)).to be true
+    end
+
+    it "returns false and reports to Sentry when the request raises" do
+      allow(HTTParty).to receive(:delete).and_raise(SocketError.new("getaddrinfo failed"))
+      expect(Sentry).to receive(:capture_exception).with(instance_of(SocketError), extra: anything)
+
+      expect(described_class.delete_lead("validated@teacher.edu")).to be false
+    end
+  end
+
+  describe ".unsubscribe_email" do
+    let(:email) { "validated@teacher.edu" }
+    let(:lead_url) { "https://api.mailbluster.com/api/leads/#{Digest::MD5.hexdigest(email)}" }
+
+    it "sends a PUT request marking the lead as unsubscribed" do
+      expect(HTTParty).to receive(:put)
+        .with(lead_url, hash_including(body: { subscribed: false }.to_json, timeout: described_class::TIMEOUT))
+        .and_return(instance_double(HTTParty::Response, success?: true))
+
+      expect(described_class.unsubscribe_email(email)).to be true
+    end
+
+    it "returns false when there is no such lead" do
+      allow(HTTParty).to receive(:put).and_return(not_found_response)
+
+      expect(described_class.unsubscribe_email(email)).to be false
+    end
+
+    it "returns false and reports to Sentry when the request raises" do
+      allow(HTTParty).to receive(:put).and_raise(Net::ReadTimeout)
+      expect(Sentry).to receive(:capture_exception).with(instance_of(Net::ReadTimeout), extra: anything)
+
+      expect(described_class.unsubscribe_email(email)).to be false
+    end
+
+    it "does nothing for a blank email" do
+      expect(HTTParty).not_to receive(:put)
+
+      expect(described_class.unsubscribe_email(nil)).to be false
     end
   end
 

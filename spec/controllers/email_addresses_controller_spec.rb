@@ -76,6 +76,36 @@ RSpec.describe EmailAddressesController, type: :controller do
       delete :destroy, params: { teacher_id: teacher.id, id: extra_email.id }
     end
 
+    it "unsubscribes the lead when a primary email is deleted" do
+      primary = teacher.email_addresses.find_by(primary: true)
+      allow(MailblusterService).to receive(:configured?).and_return(true)
+      allow(MailblusterService).to receive(:create_or_update_lead)
+      expect(MailblusterService).to receive(:unsubscribe_email).with(primary.email)
+
+      delete :destroy, params: { teacher_id: teacher.id, id: primary.id }
+    end
+
+    it "does not unsubscribe when a non-primary email is deleted" do
+      extra_email = teacher.email_addresses.create!(email: "extra_mb3@test.com", primary: false)
+      allow(MailblusterService).to receive(:configured?).and_return(true)
+      allow(MailblusterService).to receive(:create_or_update_lead)
+      expect(MailblusterService).not_to receive(:unsubscribe_email)
+
+      delete :destroy, params: { teacher_id: teacher.id, id: extra_email.id }
+    end
+
+    it "still deletes the email when MailBluster is unreachable" do
+      extra_email = teacher.email_addresses.create!(email: "extra_mb4@test.com", primary: false)
+      allow(MailblusterService).to receive(:configured?).and_return(true)
+      allow(HTTParty).to receive(:post).and_raise(Net::OpenTimeout)
+      expect(Sentry).to receive(:capture_exception)
+
+      delete :destroy, params: { teacher_id: teacher.id, id: extra_email.id }
+
+      expect(EmailAddress.find_by(id: extra_email.id)).to be_nil
+      expect(response).to redirect_to(teacher_path(teacher))
+    end
+
     it "does not sync when teacher is not validated" do
       denied_teacher = teachers(:bob)
       extra_email = denied_teacher.email_addresses.create!(email: "extra_mb2@test.com", primary: false)
