@@ -1,7 +1,14 @@
 <% if include_id %>
     <th scope="col">ID</th>
 <% end %>
-<th scope="col">Name</th>
+<% if local_assigns[:export_names] %>
+  <%# Hidden on the page; only present in the DataTables copy/CSV export. %>
+  <th scope="col" class="js-exportOnly">First Name</th>
+  <th scope="col" class="js-exportOnly">Last Name</th>
+  <th scope="col" class="js-noExport">Name</th>
+<% else %>
+  <th scope="col">Name</th>
+<% end %>
 <th scope="col">Email</th>
 <th scope="col">Role</th>
 <th scope="col" width="15ch">Snap<i>!</i></th>

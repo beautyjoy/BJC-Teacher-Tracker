@@ -1,3 +1,23 @@
+// Column index of a table's application status column, or -1 if it has none.
+function statusColumnIndex(settings) {
+  return settings.aoColumns.findIndex(col => $(col.nTh).data('col') === 'status');
+}
+
+// Copy/CSV export: a cell can supply plain text via `data-export` when what it
+// shows on the page (emoji, badges) doesn't read well in a spreadsheet.
+// Columns marked `js-noExport` are left out; `js-exportOnly` columns are hidden
+// on the page but still exported.
+const exportOptions = {
+  columns: ':not(.js-noExport)',
+  format: {
+    body: (_data, _row, _column, node) => {
+      const exportText = node.getAttribute('data-export');
+      const text = exportText === null ? node.textContent : exportText;
+      return text.replace(/\s+/g, ' ').trim();
+    }
+  }
+};
+
 function countHiddenResults(table, statusColIdx, searchQuery, statusValue) {
   if (!searchQuery) return 0;
   const terms = searchQuery.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -42,10 +62,12 @@ function updateHiddenResultsNotice(table, statusColIdx) {
 
 $(function() {
   // Filtering for the Admin Teachers Index
-  $.fn.dataTable.ext.search.push((_, searchData) => {
+  $.fn.dataTable.ext.search.push((settings, searchData) => {
     let enabled = $('input:checkbox[name="statusFilter"]:checked').map((_i, el) => el.value).get();
     // Include all rows when no checkboxes are selected.
-    return enabled.length === 0 || enabled.includes(searchData[5]);
+    if (enabled.length === 0) return true;
+    const statusColIdx = statusColumnIndex(settings);
+    return statusColIdx === -1 || enabled.includes(searchData[statusColIdx]);
   });
 
   // Course filter — only applied to the teachers table, not the admin table
@@ -66,7 +88,13 @@ $(function() {
         <'row'<'col-sm-12 col-md-5'B><'col-sm-12 col-md-4'p>>`,
       pageLength: 100,
       lengthMenu: [ [25, 50, 100, 250, -1], [25, 50, 100, 250, "All"] ],
-      buttons: [ 'copy', 'csv' ],
+      buttons: [
+        { extend: 'copy', exportOptions },
+        { extend: 'csv', exportOptions }
+      ],
+      columnDefs: [
+        { targets: 'js-exportOnly', visible: false, searchable: false }
+      ],
       language: {
         search: '_INPUT_',
         searchPlaceholder: 'Search'
@@ -78,7 +106,7 @@ $(function() {
 
   const $teachersTableEl = $('.js-teachersTable');
   const $teachersTable = $teachersTableEl.length ? $teachersTableEl.DataTable() : null;
-  const statusColIdx = $teachersTableEl.find('td[data-col="status"]').first().index();
+  const statusColIdx = $teachersTable ? statusColumnIndex($teachersTable.settings()[0]) : -1;
   if ($teachersTable) {
     const $noticeEl = $('<div id="hidden-filter-notice" class="small text-muted w-100"></div>');
     $($teachersTable.table().container()).find('.dataTables_info').closest('.col-6').append($noticeEl);

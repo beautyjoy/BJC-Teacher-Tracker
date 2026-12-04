@@ -25,3 +25,26 @@ Given(/^I should see "(.*)" with "(.*)" in a table row$/) do |field_1, field_2|
     raise "No row contained both '#{field_1}' and '#{field_2}'"
   end
 end
+
+# The header and rows the DataTables CSV button would export for the main teachers table.
+def teachers_table_export
+  page.evaluate_script(<<~JS)
+    (function() {
+      var table = $('.js-teachersTable').first().DataTable();
+      var csvButton = table.init().buttons.find(function(button) { return button.extend === 'csv'; });
+      var data = table.buttons.exportData(csvButton.exportOptions);
+      return [data.header].concat(data.body);
+    })()
+  JS
+end
+
+Then(/^the teachers table export should have the columns "([^"]*)"$/) do |columns|
+  expect(teachers_table_export.first).to eq(columns.split(", "))
+end
+
+Then(/^the teachers table export should have a row with:$/) do |table|
+  header, *rows = teachers_table_export
+  expected = table.rows_hash
+  exported = rows.map { |row| header.zip(row).to_h }
+  expect(exported).to include(a_hash_including(expected))
+end
