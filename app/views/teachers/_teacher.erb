@@ -1,6 +1,10 @@
 <% if merge_table %>
   <td><%= teacher.id %></td>
 <% end %>
+<% if local_assigns[:export_names] %>
+  <td><%= teacher.first_name %></td>
+  <td><%= teacher.last_name %></td>
+<% end %>
 <td>
   <% if merge_table %>
     <%= link_to teacher.full_name, preview_merge_path(@teacher.id, teacher.id), method: :get %>
@@ -9,7 +13,7 @@
   <% end %>
   <%= link_to('(Web)', teacher.personal_website, target: '_blank') if teacher.personal_website.present? %>
 </td>
-<td>
+<td data-export="<%= teacher.email_addresses.sort_by { |e| e.primary? ? 0 : 1 }.map(&:email).join(', ') %>">
   <% teacher.email_addresses.each do |email| %>
     <%= email.email %><%= email_address_label(email) %>
     <% unless email == teacher.email_addresses.last %>
@@ -40,6 +44,7 @@
 </td>
 <td
   data-search="<%= teacher.display_application_status %>" data-col="status"
+  data-export="<%= teacher.display_application_status %>"
   data-toggle="tooltip"
   data-placement="bottom"
   title="<%= teacher.display_application_status %>"

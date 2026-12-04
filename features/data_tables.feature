@@ -50,6 +50,28 @@ Feature: Admin Data Tables functionality
     And   I check "Not Reviewed"
     Then  I should not see "hidden by current filter"
 
+  Scenario: CSV export of the teachers table uses plain text and separate name columns
+    Given the following schools exist:
+      | name        | country | city     | state | website                  | grade_level | school_type |
+      | UC Berkeley | US      | Berkeley | CA    | https://www.berkeley.edu | university  | public      |
+    Given the following teachers exist:
+      | first_name | last_name  | admin | primary_email             | school      | application_status |
+      | Victor     | Validateme | false | testteacher1@berkeley.edu | UC Berkeley | Validated          |
+    Given I am on the BJC home page
+    Given I have an admin email
+    And   I follow "Log In"
+    Then  I can log in with Google
+    When  I go to the teachers page
+    Then  I should see "Victor Validateme"
+    And   I should not see "First Name"
+    And   I should not see "Last Name"
+    And   the teachers table export should have the columns "First Name, Last Name, Email, Role, Snap!, School, Approved?, Created"
+    And   the teachers table export should have a row with:
+      | First Name | Victor                    |
+      | Last Name  | Validateme                |
+      | Email      | testteacher1@berkeley.edu |
+      | Approved?  | Validated                 |
+
   Scenario: Filter teachers by CSP course
     Given the following schools exist:
       | name        | country | city     | state | website                  | grade_level | school_type |
