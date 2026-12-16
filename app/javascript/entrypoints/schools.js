@@ -1,10 +1,10 @@
-import "../styles/selectize.scss";
+// The "search for your school or add a new one" control. It sets itself up as
+// soon as it runs, so it is its own entrypoint, loaded only by the
+// schools/_selectize_form partial, rather than part of application.js.
+import $ from 'jquery';
+import 'selectize';
 
-// TODO: figure out why this needs to be here.
-require("turbolinks");
-window.Selectize = require("selectize");
-require("bootstrap");
-require("jquery");
+import "../styles/selectize.scss";
 
 $("#new_school").on("submit", function (e) {
   e.preventDefault();

@@ -132,9 +132,8 @@ Then("the upload file field should be visible") do
   expect(page).to have_selector("#upload_file_field", visible: :visible)
 end
 
-# jQuery is supplied to bundled modules via webpack's ProvidePlugin, so `$` is
-# not a page global and execute_script("$(...)") raises. Capybara's make_visible
-# handles the hidden input natively.
+# The file inputs are hidden. Capybara's make_visible reveals them for the
+# upload, so this doesn't depend on the page's JavaScript.
 When("I attach the file with name {string} on the edit page") do |file_name|
   attach_file("teacher_more_files", Rails.root.join("spec/fixtures", file_name), make_visible: true)
 end

@@ -201,7 +201,7 @@ which can result in inexplicable, and sometimes undefined behavior -->
 <% end %>
 
 <script>
-  $(document).ready(function() {
+  document.addEventListener('DOMContentLoaded', function() {
     $('.selectize').selectize({
       plugins: ['remove_button'],
       delimiter: ",",

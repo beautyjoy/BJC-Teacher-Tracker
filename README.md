@@ -99,12 +99,12 @@ C4Context
 * `rvm use 3.3.13` # Double-check `.ruby-version`
 * `bundle`
 * `bin/rails db:setup` (Run this after setting up Postgres)
-* `nvm install 14` Node v14 is needed
-* `yarn install` Yarn is needed
+* `nvm install 24` Node v24 is needed (double-check `.tool-versions`)
+* `yarn install` Yarn (v1) is needed: `npm install -g yarn`
 
 ### Spin Up Server
 * Use tools like [overmind](https://github.com/DarthSim/overmind) or [foreman](https://github.com/ddollar/foreman) to boot up server with env vars loaded.
-* If you are using `overmind`, you can simply `npm run dev`.
+* If you are using `overmind`, you can simply `npm run dev`. This starts Rails and the Vite dev server (see `Procfile.dev`).
 
 ### Available Commands
 - For RSpec tests run `bundle exec rspec`
@@ -129,11 +129,19 @@ C4Context
       Teacher.where("email LIKE '%@berkeley.edu%'").update_all(admin: true)
       ```
 
-## JavaScript and CSS with Webpack
+## JavaScript and CSS with Vite
 
-* `stylesheet_pack_tag` doesn't work. :(
-* Use `import '*.scss' in a _JavaScript file, and webpack will compile correctly
-* If you need a new CSS-only import, make a new CSS *and* a new JS file.
+JavaScript, CSS and images live in `app/javascript` and are bundled by [Vite](https://vite.dev) through [vite_rails](https://vite-ruby.netlify.app). The settings are in `config/vite.json` and `vite.config.ts`.
+
+* Every file in `app/javascript/entrypoints` is built as its own bundle. Load one in a view with `<%= vite_javascript_tag 'application' %>`. Code that is shared between entrypoints belongs outside that directory, e.g. in `app/javascript/lib`.
+* To add CSS, `import` the `.scss` file from an entrypoint. `vite_javascript_tag` adds the stylesheet for you.
+* Images in `app/javascript/images` can be used in views with `<%= vite_image_tag 'images/bjc.png' %>`.
+* The bundles are ES modules, so they run after the page has been parsed. An inline `<script>` in a view that needs `$` or `tinyMCE` must wait for the page to load:
+  ```js
+  document.addEventListener('DOMContentLoaded', function() { /* ... */ });
+  ```
+* In development, `bin/vite dev` (started for you by `npm run dev`) serves the assets and reloads the page as you edit. Without it, Rails rebuilds the assets when they change, on the next page load. The same happens when you run the tests.
+* `bin/vite build` builds the assets by hand. A deploy does this as part of `rake assets:precompile`.
 
 ## Deployed Site:
 

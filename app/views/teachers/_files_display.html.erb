@@ -23,7 +23,7 @@
 
 <% if show_add_file %>
   <script>
-    $(document).ready(function() {
+    document.addEventListener('DOMContentLoaded', function() {
       $('#file-upload-field').on('change', function() {
         // Submit the form when a file is selected
         $('#file-upload-form').submit();
