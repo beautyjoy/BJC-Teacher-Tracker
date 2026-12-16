@@ -6,8 +6,10 @@
   <%- else %>
     <title>BJC Teachers</title>
   <%- end %>
-  <%= javascript_pack_tag 'application' %>
-  <%= stylesheet_pack_tag 'application' %>
+  <%# These are ES modules, so they run after the page has been parsed. Inline
+      scripts that need $ or tinyMCE have to wait for DOMContentLoaded. %>
+  <%= vite_client_tag %>
+  <%= vite_javascript_tag 'application' %>
   <%= csrf_meta_tags %>
 </head>
 

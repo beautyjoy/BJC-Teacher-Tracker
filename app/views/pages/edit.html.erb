@@ -27,10 +27,12 @@
 </div>
 
 <script>
-  $('a[data-toggle="tab"]').on('shown.bs.tab', function (e) {
-    var target = $(e.target).attr('href');
-    if (target == '#preview') {
-      $('.js-htmlContent').html(tinyMCE.get('tinymce-input').getContent())
-    }
+  document.addEventListener('DOMContentLoaded', function() {
+    $('a[data-toggle="tab"]').on('shown.bs.tab', function (e) {
+      var target = $(e.target).attr('href');
+      if (target == '#preview') {
+        $('.js-htmlContent').html(tinyMCE.get('tinymce-input').getContent())
+      }
+    });
   });
 </script>

@@ -58,7 +58,7 @@
 
 <hr>
 <br>
-<%= form_tag import_teachers_path, multipart: true, id: "hidden_csv_form" do %>
+<%= form_tag import_teachers_path, multipart: true, id: "hidden_csv_form", style: "display: none;" do %>
   <%= file_field_tag :file, required: true, id: "hidden_file_select_input", onchange: "submitFile();" %>
   <%= submit_tag "Upload CSV", id: "hidden_submit_button" %>
 <% end %>
@@ -100,9 +100,6 @@
 
 
 <script type="text/javascript">
-  $("#hidden_csv_form").hide();
-
-
   function openFileExplorer() {
     $("#hidden_file_select_input").click();
   }

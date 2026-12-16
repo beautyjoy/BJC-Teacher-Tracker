@@ -56,10 +56,14 @@ bower.json
 # Ignore node_modules
 node_modules/
 
-# Ignore precompiled javascript packs
-/public/packs
-/public/packs-test
+# Ignore assets compiled by Vite
+/public/vite
+/public/vite-dev
+/public/vite-test
 /public/assets
+
+# Vite reads .env.local and .env.*.local files; keep them out of the repo too.
+*.local
 
 # Ignore yarn files
 /yarn-error.log
@@ -147,8 +151,6 @@ fabric.properties
 /config/database.yml
 /config/application.yml
 
-/public/packs
-/public/packs-test
 /node_modules
 /yarn-error.log
 yarn-debug.log*

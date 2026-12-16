@@ -1,3 +1,17 @@
+import $ from 'jquery';
+
+// DataTables 1.x ships as UMD. Without an AMD loader its CommonJS branch is
+// used, which exports a factory instead of attaching itself to jQuery, so each
+// piece has to be initialised by hand. (datatables.net-bs4 pulls in the
+// DataTables core, datatables.net-buttons-bs4 pulls in Buttons.)
+import initDataTables from 'datatables.net-bs4';
+import initButtons from 'datatables.net-buttons-bs4';
+import initHtml5Buttons from 'datatables.net-buttons/js/buttons.html5.js';
+
+initDataTables(window, $);
+initButtons(window, $);
+initHtml5Buttons(window, $);
+
 // Column index of a table's application status column, or -1 if it has none.
 function statusColumnIndex(settings) {
   return settings.aoColumns.findIndex(col => $(col.nTh).data('col') === 'status');

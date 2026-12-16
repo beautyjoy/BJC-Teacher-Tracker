@@ -29,9 +29,9 @@ jobs:
     steps:
       - uses: actions/checkout@v2
       - name: Use Node.js
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v4
         with:
-          node-version: '14.17.0'
+          node-version: '24'
       - name: Use Ruby
         uses: ruby/setup-ruby@v1
         with:
@@ -39,7 +39,7 @@ jobs:
           bundler-cache: true
           
       - run: bin/yarn
-      - run: bin/rails webpacker:compile
+      - run: bin/vite build
       - run: bundle exec rake db:setup
       - run: bundle exec rake db:migrate
       - name: Run ${{ matrix.suite }}

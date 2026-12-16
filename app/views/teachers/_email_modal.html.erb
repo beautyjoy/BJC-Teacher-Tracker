@@ -24,7 +24,7 @@
 </div>
 
 <script>
-  $(document).ready(function() {
+  document.addEventListener('DOMContentLoaded', function() {
     $('#emailModal').on('hidden.bs.modal', function() {
       $(this).find('input[type="email"]').val('');
     });

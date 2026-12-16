@@ -1,4 +1,6 @@
-/* eslint no-console:0 */
+// Extra styles and JavaScript for the pages that use the "page_with_sidebar"
+// layout, which is styled to look like the BJC curriculum.
+import $ from 'jquery';
 
 import '../styles/bjc.scss';
 
